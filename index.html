@@ -789,7 +789,7 @@
         <!-- 1. Barra superior -->
         <header class="top-bar">
             <div class="brand-section">
-                <div class="logo-wrapper">
+                <div class="logo-wrapper" onclick="openAdminModal()" style="cursor: pointer;" title="Panel Admin">
                     <img src="logogym.png" alt="Logo GYM Toñi" class="logo-img" data-logo-img>
                     <div class="logo-fallback hidden" data-logo-fallback>GYM<br>TOÑI</div>
                 </div>
@@ -839,8 +839,7 @@
         </footer>
     </div>
 
-    <!-- 4. Botón flotante discreto (encima de la barra inferior) -->
-    <button type="button" class="floating-admin-btn" onclick="openAdminModal()">Panel Admin</button>
+    <!-- Acceso al panel oculto en el logo superior izquierdo -->
 
     <!-- =========================================================
          MODAL: PANEL DE ADMINISTRACIÓN
