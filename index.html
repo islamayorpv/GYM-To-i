@@ -1,0 +1,1989 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GYM Toñi - Cartelería Digital</title>
+
+    <!-- Firebase SDK Compat 10.12.2 -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+    <style>
+        /* =========================================================
+           PALETA RETRO CORPORATIVA GYM TOÑI
+           ========================================================= */
+        :root {
+            --bg-primary: #1D2935;
+            --bg-panel: #151E27;
+            --bg-card: #243342;
+            --bg-dark: #0E151C;
+            --accent-orange: #E8882F;
+            --accent-cream: #F2D894;
+            --accent-blue: #0D67B5;
+            --accent-teal: #A3CCC9;
+            --text-main: #F8FAFC;
+            --text-muted: #94A3B8;
+            --danger: #DC2626;
+            --success: #16A34A;
+            --border-subtle: rgba(255, 255, 255, 0.12);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* =========================================================
+           VISTA PRINCIPAL DE TV (16:9 PANTALLA COMPLETA)
+           ========================================================= */
+        .tv-layout {
+            display: flex;
+            flex-direction: column;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: var(--bg-primary);
+        }
+
+        /* 1. Barra superior */
+        .top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 10px 20px;
+            background: linear-gradient(90deg, var(--bg-panel) 0%, #202D3A 50%, var(--bg-panel) 100%);
+            border-bottom: 3px solid var(--accent-orange);
+            min-height: 76px;
+            flex-shrink: 0;
+        }
+
+        .brand-section {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .logo-wrapper {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: 2px solid var(--accent-cream);
+            background-color: var(--bg-dark);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .logo-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .logo-fallback {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 0.7rem;
+            font-weight: 900;
+            line-height: 1.05;
+            color: var(--accent-cream);
+            background: radial-gradient(circle, var(--accent-blue), var(--bg-dark));
+        }
+
+        .brand-text {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .brand-title {
+            font-size: 1.45rem;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            color: var(--accent-cream);
+            line-height: 1.1;
+        }
+
+        .brand-subtitle {
+            font-size: 0.85rem;
+            color: var(--accent-teal);
+            margin-top: 2px;
+            font-weight: 600;
+        }
+
+        /* Zona central de avisos cortos / frases motivadoras */
+        .top-notice-area {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 0;
+            padding: 8px 18px;
+            background-color: rgba(14, 21, 28, 0.55);
+            border: 1px solid rgba(242, 216, 148, 0.28);
+            border-radius: 10px;
+            min-height: 46px;
+        }
+
+        .top-notice-text {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #FFFFFF;
+            text-align: center;
+            transition: opacity 0.35s ease;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
+        }
+
+        .top-notice-text.fade-out {
+            opacity: 0;
+        }
+
+        /* Reloj digital y fecha */
+        .clock-section {
+            text-align: right;
+            flex-shrink: 0;
+            min-width: 140px;
+        }
+
+        .clock-time {
+            font-size: 1.55rem;
+            font-weight: 800;
+            color: var(--accent-cream);
+            font-variant-numeric: tabular-nums;
+            line-height: 1.1;
+        }
+
+        .clock-date {
+            font-size: 0.78rem;
+            color: var(--accent-teal);
+            text-transform: capitalize;
+            margin-top: 2px;
+        }
+
+        /* 2. Zona principal central (YouTube o Imagen) */
+        .main-content {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            min-height: 0;
+            background-color: #0B1015;
+            overflow: hidden;
+        }
+
+        #tv-youtube-iframe {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: block;
+            background-color: #000000;
+        }
+
+        #tv-image-view {
+            width: 100%;
+            height: 100%;
+            background-color: #0B1015;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        #tv-image-view img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+
+        .tv-placeholder {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            color: var(--text-muted);
+            padding: 20px;
+            text-align: center;
+        }
+
+        .tv-placeholder h2 {
+            color: var(--accent-cream);
+            font-size: 1.35rem;
+        }
+
+        /* 3. Barra inferior deslizante (Marquee) */
+        .bottom-bar {
+            width: 100%;
+            height: 44px;
+            background: linear-gradient(90deg, var(--accent-orange) 0%, #D97706 100%);
+            color: var(--bg-dark);
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            flex-shrink: 0;
+            border-top: 2px solid var(--accent-cream);
+        }
+
+        .bottom-label {
+            background-color: var(--bg-panel);
+            color: var(--accent-cream);
+            font-size: 0.78rem;
+            font-weight: 800;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            padding: 0 14px;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+            z-index: 2;
+            border-right: 2px solid var(--accent-cream);
+        }
+
+        .marquee-container {
+            flex: 1;
+            overflow: hidden;
+            white-space: nowrap;
+            position: relative;
+        }
+
+        .marquee-track {
+            display: inline-block;
+            padding-left: 100%;
+            font-size: 1.05rem;
+            font-weight: 800;
+            animation: marqueeScroll 24s linear infinite;
+        }
+
+        @keyframes marqueeScroll {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-100%); }
+        }
+
+        /* 4. Botón flotante discreto (por encima de la barra inferior) */
+        .floating-admin-btn {
+            position: fixed;
+            right: 16px;
+            bottom: 58px;
+            z-index: 50;
+            background-color: rgba(21, 30, 39, 0.85);
+            color: var(--accent-cream);
+            border: 1px solid rgba(242, 216, 148, 0.45);
+            border-radius: 999px;
+            padding: 8px 15px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            opacity: 0.6;
+            transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+        }
+
+        .floating-admin-btn:hover {
+            opacity: 1;
+            background-color: var(--accent-blue);
+            transform: translateY(-1px);
+        }
+
+        /* =========================================================
+           MODAL: PANEL DE ADMINISTRACIÓN
+           ========================================================= */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background-color: rgba(11, 16, 21, 0.88);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 940px;
+            max-height: 92vh;
+            background-color: var(--bg-primary);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 22px 55px rgba(0, 0, 0, 0.6);
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 14px 20px;
+            background-color: var(--bg-panel);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .modal-header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .modal-header-left .logo-wrapper {
+            width: 40px;
+            height: 40px;
+        }
+
+        .modal-title {
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: var(--accent-cream);
+        }
+
+        .sync-badge {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            border: 1px solid var(--border-subtle);
+            background-color: var(--bg-dark);
+            color: var(--text-muted);
+        }
+
+        .sync-badge.online {
+            color: #86EFAC;
+            border-color: rgba(22, 163, 74, 0.5);
+            background-color: rgba(22, 163, 74, 0.14);
+        }
+
+        .sync-badge.offline {
+            color: #FDE68A;
+            border-color: rgba(232, 136, 47, 0.5);
+            background-color: rgba(232, 136, 47, 0.14);
+        }
+
+        .modal-header-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .mode-indicator {
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background-color: rgba(232, 136, 47, 0.18);
+            color: var(--accent-orange);
+            border: 1px solid rgba(232, 136, 47, 0.45);
+        }
+
+        .mode-indicator.image-mode {
+            background-color: rgba(163, 204, 201, 0.18);
+            color: var(--accent-teal);
+            border-color: rgba(163, 204, 201, 0.45);
+        }
+
+        .user-pill {
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            background-color: var(--bg-dark);
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--border-subtle);
+        }
+
+        /* Pantalla de Login */
+        .login-container {
+            padding: 32px 24px;
+            max-width: 420px;
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .login-container h3 {
+            font-size: 1.2rem;
+            color: var(--accent-cream);
+            text-align: center;
+        }
+
+        .login-hint {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        .login-error {
+            background-color: rgba(220, 38, 38, 0.18);
+            border: 1px solid rgba(220, 38, 38, 0.5);
+            color: #FCA5A5;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            text-align: center;
+        }
+
+        /* Pestañas */
+        .tabs-nav {
+            display: flex;
+            gap: 6px;
+            padding: 10px 16px;
+            background-color: var(--bg-panel);
+            border-bottom: 1px solid var(--border-subtle);
+            overflow-x: auto;
+            flex-shrink: 0;
+        }
+
+        .tab-btn {
+            background-color: transparent;
+            color: var(--text-muted);
+            border: 1px solid transparent;
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+
+        .tab-btn:hover {
+            color: #FFFFFF;
+            background-color: rgba(255, 255, 255, 0.06);
+        }
+
+        .tab-btn.active {
+            background-color: var(--accent-orange);
+            color: var(--bg-dark);
+        }
+
+        .modal-body {
+            padding: 18px 20px;
+            overflow-y: auto;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .section-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .section-title {
+            font-size: 1rem;
+            font-weight: 800;
+            color: var(--accent-cream);
+        }
+
+        .section-desc {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+        }
+
+        /* Formularios */
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 10px;
+            align-items: end;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .form-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--accent-teal);
+        }
+
+        .form-input {
+            width: 100%;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            color: #FFFFFF;
+            padding: 9px 12px;
+            font-size: 0.9rem;
+            outline: none;
+        }
+
+        .form-input:focus {
+            border-color: var(--accent-orange);
+        }
+
+        /* Botones */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 9px 14px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            border: none;
+            cursor: pointer;
+            transition: opacity 0.15s ease, transform 0.1s ease;
+            white-space: nowrap;
+        }
+
+        .btn:hover { opacity: 0.92; }
+        .btn:active { transform: scale(0.98); }
+
+        .btn-sm {
+            padding: 6px 10px;
+            font-size: 0.78rem;
+        }
+
+        .btn-orange {
+            background-color: var(--accent-orange);
+            color: var(--bg-dark);
+        }
+
+        .btn-blue {
+            background-color: var(--accent-blue);
+            color: #FFFFFF;
+        }
+
+        .btn-teal {
+            background-color: var(--accent-teal);
+            color: var(--bg-dark);
+        }
+
+        .btn-outline {
+            background-color: transparent;
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .btn-danger {
+            background-color: rgba(220, 38, 38, 0.2);
+            color: #FCA5A5;
+            border: 1px solid rgba(220, 38, 38, 0.45);
+        }
+
+        .file-label {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 9px 14px;
+            border-radius: 8px;
+            background-color: var(--bg-dark);
+            border: 1px dashed var(--accent-teal);
+            color: var(--accent-teal);
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .file-label input[type="file"] {
+            display: none;
+        }
+
+        /* Listas */
+        .items-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .list-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 10px 12px;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+        }
+
+        .list-item.is-active {
+            border-color: var(--accent-orange);
+            background-color: rgba(232, 136, 47, 0.09);
+        }
+
+        .item-info {
+            flex: 1;
+            min-width: 180px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .item-title-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .item-title {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #FFFFFF;
+        }
+
+        .item-sub {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            word-break: break-all;
+        }
+
+        .item-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            font-size: 0.68rem;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 999px;
+            text-transform: uppercase;
+            background-color: rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+        }
+
+        .badge-orange {
+            background-color: var(--accent-orange);
+            color: var(--bg-dark);
+        }
+
+        .badge-teal {
+            background-color: var(--accent-teal);
+            color: var(--bg-dark);
+        }
+
+        .thumb-preview {
+            width: 72px;
+            height: 44px;
+            border-radius: 6px;
+            object-fit: cover;
+            background-color: #0B1015;
+            border: 1px solid var(--border-subtle);
+            flex-shrink: 0;
+        }
+
+        .logo-upload-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .logo-preview-big {
+            width: 84px;
+            height: 84px;
+            border-radius: 50%;
+            border: 3px solid var(--accent-cream);
+            background-color: var(--bg-dark);
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        /* Toast de notificaciones */
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: 24px;
+            transform: translateX(-50%);
+            z-index: 200;
+            background-color: var(--bg-panel);
+            color: #FFFFFF;
+            border: 1px solid var(--accent-orange);
+            padding: 10px 18px;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+        }
+
+        .toast.error {
+            border-color: var(--danger);
+            color: #FCA5A5;
+        }
+
+        /* Responsive */
+        @media (max-width: 720px) {
+            .top-bar {
+                padding: 8px 12px;
+                gap: 8px;
+            }
+            .logo-wrapper {
+                width: 42px;
+                height: 42px;
+            }
+            .brand-title {
+                font-size: 1.05rem;
+            }
+            .top-notice-text {
+                font-size: 0.9rem;
+            }
+            .clock-time {
+                font-size: 1.05rem;
+            }
+            .clock-section {
+                min-width: 92px;
+            }
+            .modal-card {
+                max-height: 96vh;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- =========================================================
+         VISTA TV (16:9)
+         ========================================================= -->
+    <div class="tv-layout">
+        <!-- 1. Barra superior -->
+        <header class="top-bar">
+            <div class="brand-section">
+                <div class="logo-wrapper">
+                    <img src="logogym.png" alt="Logo GYM Toñi" class="logo-img" data-logo-img>
+                    <div class="logo-fallback hidden" data-logo-fallback>GYM<br>TOÑI</div>
+                </div>
+                <div class="brand-text">
+                    <span class="brand-title">GYM Toñi</span>
+                    <span id="tv-subtitle" class="brand-subtitle hidden"></span>
+                </div>
+            </div>
+
+            <div class="top-notice-area">
+                <div id="tv-top-notice" class="top-notice-text">¡Bienvenido a GYM Toñi!</div>
+            </div>
+
+            <div class="clock-section">
+                <div id="tv-clock-time" class="clock-time">00:00:00</div>
+                <div id="tv-clock-date" class="clock-date">---</div>
+            </div>
+        </header>
+
+        <!-- 2. Zona principal central: YouTube o Imagen -->
+        <main class="main-content">
+            <iframe
+                id="tv-youtube-iframe"
+                src=""
+                title="Reproductor YouTube GYM Toñi"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowfullscreen>
+            </iframe>
+
+            <div id="tv-image-view" class="hidden">
+                <img id="tv-image-el" src="" alt="Cartel en pantalla">
+            </div>
+
+            <div id="tv-placeholder" class="tv-placeholder hidden">
+                <h2>Sin contenido activo en pantalla</h2>
+                <p>Abre el Panel Admin para elegir un canal de YouTube o una imagen.</p>
+            </div>
+        </main>
+
+        <!-- 3. Barra inferior deslizante (Marquee) -->
+        <footer id="tv-bottom-bar" class="bottom-bar">
+            <div class="bottom-label">Aviso</div>
+            <div class="marquee-container">
+                <div id="tv-marquee-text" class="marquee-track"></div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- 4. Botón flotante discreto (encima de la barra inferior) -->
+    <button type="button" class="floating-admin-btn" onclick="openAdminModal()">Panel Admin</button>
+
+    <!-- =========================================================
+         MODAL: PANEL DE ADMINISTRACIÓN
+         ========================================================= -->
+    <div id="admin-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Panel de Administración">
+        <div class="modal-card">
+            <!-- Cabecera del modal -->
+            <div class="modal-header">
+                <div class="modal-header-left">
+                    <div class="logo-wrapper">
+                        <img src="logogym.png" alt="GYM Toñi" class="logo-img" data-logo-img>
+                        <div class="logo-fallback hidden" data-logo-fallback>GYM<br>TOÑI</div>
+                    </div>
+                    <span class="modal-title">Panel Admin</span>
+                    <span id="sync-status-badge" class="sync-badge">Conectando...</span>
+                </div>
+                <div class="modal-header-actions">
+                    <span id="admin-mode-badge" class="mode-indicator hidden">YouTube</span>
+                    <span id="admin-user-pill" class="user-pill hidden">admin@gymtoni.es</span>
+                    <button type="button" id="btn-logout" class="btn btn-outline btn-sm hidden" onclick="handleLogout()">Salir</button>
+                    <button type="button" class="btn btn-blue btn-sm" onclick="closeAdminModal()">Volver a TV</button>
+                </div>
+            </div>
+
+            <!-- Pantalla de acceso -->
+            <div id="login-view" class="login-container">
+                <h3>Acceso de Administración</h3>
+                <p class="login-hint">Usuario inicial: <strong>admin@gymtoni.es</strong> / <strong>gym2026</strong></p>
+                <div id="login-error" class="login-error hidden"></div>
+
+                <form onsubmit="handleLogin(event)" style="display:flex; flex-direction:column; gap:12px;">
+                    <div class="form-group">
+                        <label class="form-label" for="login-email">Correo electrónico</label>
+                        <input id="login-email" class="form-input" type="email" required placeholder="admin@gymtoni.es">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="login-pass">Contraseña</label>
+                        <input id="login-pass" class="form-input" type="password" required placeholder="••••••••">
+                    </div>
+                    <button type="submit" class="btn btn-orange" style="width:100%;">Iniciar sesión</button>
+                </form>
+
+                <button type="button" class="btn btn-teal" style="width:100%;" onclick="enterQuickMode()">Entrar rápido</button>
+            </div>
+
+            <!-- Dashboard autenticado -->
+            <div id="dashboard-view" class="hidden" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+                <nav class="tabs-nav" aria-label="Pestañas del Panel Admin">
+                    <button type="button" class="tab-btn active" data-tab="channels" onclick="switchTab('channels')">YouTube</button>
+                    <button type="button" class="tab-btn" data-tab="images" onclick="switchTab('images')">Imágenes</button>
+                    <button type="button" class="tab-btn" data-tab="top-notices" onclick="switchTab('top-notices')">Avisos Sup.</button>
+                    <button type="button" class="tab-btn" data-tab="bottom-notices" onclick="switchTab('bottom-notices')">Avisos Inf.</button>
+                    <button type="button" class="tab-btn" data-tab="logo-header" onclick="switchTab('logo-header')">Logo / Cabecera</button>
+                    <button type="button" class="tab-btn" data-tab="admins" onclick="switchTab('admins')">Admins</button>
+                </nav>
+
+                <div class="modal-body">
+                    <!-- 1. YOUTUBE -->
+                    <div id="tab-channels" class="tab-panel" style="display:flex; flex-direction:column; gap:14px;">
+                        <div class="section-card">
+                            <div class="section-title">Añadir canal, vídeo o playlist de YouTube</div>
+                            <p class="section-desc">Convierte automáticamente URLs de vídeo, shorts, directos, listas de reproducción o IDs de 11 caracteres.</p>
+                            <form class="form-grid" onsubmit="addChannel(event)">
+                                <div class="form-group">
+                                    <label class="form-label" for="ch-name">Nombre</label>
+                                    <input id="ch-name" class="form-input" type="text" required placeholder="Ej. Música Cardio">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="ch-url">Enlace o ID de YouTube</label>
+                                    <input id="ch-url" class="form-input" type="text" required placeholder="https://www.youtube.com/watch?v=...">
+                                </div>
+                                <button type="submit" class="btn btn-orange">+ Añadir</button>
+                            </form>
+                        </div>
+
+                        <div class="section-card">
+                            <div class="section-title">Canales y listas guardados</div>
+                            <div id="channels-list" class="items-list"></div>
+                        </div>
+                    </div>
+
+                    <!-- 2. IMÁGENES -->
+                    <div id="tab-images" class="tab-panel hidden" style="display:flex; flex-direction:column; gap:14px;">
+                        <div class="section-card">
+                            <div class="section-title">Subir foto o añadir por URL</div>
+                            <p class="section-desc">Se mostrará a pantalla completa en la zona central con <code>object-fit: contain</code>. (Nota: Firestore tiene un límite de 1 MB por documento, así que usa imágenes ligeras o URLs).</p>
+                            <form class="form-grid" onsubmit="addImage(event)">
+                                <div class="form-group">
+                                    <label class="form-label" for="img-title">Título</label>
+                                    <input id="img-title" class="form-input" type="text" required placeholder="Ej. Cartel Día Especial">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="img-url">URL de imagen (opcional)</label>
+                                    <input id="img-url" class="form-input" type="text" placeholder="https://...">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">O subir desde dispositivo</label>
+                                    <label class="file-label">
+                                        <span id="img-file-label">Elegir archivo</span>
+                                        <input id="img-file-input" type="file" accept="image/*" onchange="handleImageFileSelect(event)">
+                                    </label>
+                                </div>
+                                <button type="submit" class="btn btn-orange">+ Guardar</button>
+                            </form>
+                        </div>
+
+                        <div class="section-card">
+                            <div class="section-title">Imágenes guardadas</div>
+                            <div id="images-list" class="items-list"></div>
+                        </div>
+                    </div>
+
+                    <!-- 3. AVISOS SUPERIORES -->
+                    <div id="tab-top-notices" class="tab-panel hidden" style="display:flex; flex-direction:column; gap:14px;">
+                        <div class="section-card">
+                            <div class="section-title">Añadir aviso corto o frase motivadora</div>
+                            <form class="form-grid" onsubmit="addTopNotice(event)">
+                                <div class="form-group" style="grid-column: span 2;">
+                                    <label class="form-label" for="top-notice-input">Texto</label>
+                                    <input id="top-notice-input" class="form-input" type="text" required placeholder="Ej. A las 20:00h comienza Spinning">
+                                </div>
+                                <button type="submit" class="btn btn-orange">+ Añadir</button>
+                            </form>
+                        </div>
+
+                        <div class="section-card">
+                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                                <div class="section-title">Avisos rotativos (barra superior)</div>
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <label class="form-label" for="rotation-seconds-input">Rotar cada (seg):</label>
+                                    <input id="rotation-seconds-input" class="form-input" type="number" min="3" max="60" style="width:72px;" onchange="updateRotationSpeed(this.value)">
+                                </div>
+                            </div>
+                            <div id="top-notices-list" class="items-list"></div>
+                        </div>
+                    </div>
+
+                    <!-- 4. AVISOS INFERIORES -->
+                    <div id="tab-bottom-notices" class="tab-panel hidden" style="display:flex; flex-direction:column; gap:14px;">
+                        <div class="section-card">
+                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                                <div>
+                                    <div class="section-title">Barra deslizante inferior</div>
+                                    <p class="section-desc">Texto continuo de derecha a izquierda para festivos, cierres o avisos urgentes.</p>
+                                </div>
+                                <button type="button" id="btn-toggle-bottom-bar" class="btn btn-teal btn-sm" onclick="toggleBottomBar()">Ocultar barra</button>
+                            </div>
+                        </div>
+
+                        <div class="section-card">
+                            <div class="section-title">Añadir aviso importante</div>
+                            <form class="form-grid" onsubmit="addBottomNotice(event)">
+                                <div class="form-group" style="grid-column: span 2;">
+                                    <label class="form-label" for="bottom-notice-input">Texto del aviso</label>
+                                    <input id="bottom-notice-input" class="form-input" type="text" required placeholder="Ej. Mañana cerrado por fiesta local">
+                                </div>
+                                <button type="submit" class="btn btn-orange">+ Añadir</button>
+                            </form>
+                        </div>
+
+                        <div class="section-card">
+                            <div class="section-title">Avisos inferiores guardados</div>
+                            <div id="bottom-notices-list" class="items-list"></div>
+                        </div>
+                    </div>
+
+                    <!-- 5. LOGO / CABECERA -->
+                    <div id="tab-logo-header" class="tab-panel hidden" style="display:flex; flex-direction:column; gap:14px;">
+                        <div class="section-card">
+                            <div class="section-title">Previsualizar logogym.png local</div>
+                            <p class="section-desc">Por defecto la web carga <strong>logogym.png</strong> desde la misma carpeta. Puedes elegir un archivo local aquí para previsualizarlo al instante.</p>
+                            <div class="logo-upload-row">
+                                <div class="logo-preview-big logo-wrapper">
+                                    <img src="logogym.png" alt="Vista previa" class="logo-img" data-logo-img>
+                                    <div class="logo-fallback hidden" data-logo-fallback>GYM<br>TOÑI</div>
+                                </div>
+                                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                                    <label class="file-label">
+                                        Seleccionar logogym.png
+                                        <input type="file" accept="image/*" onchange="handleLogoUpload(event)">
+                                    </label>
+                                    <button type="button" class="btn btn-outline btn-sm" onclick="resetLogo()">Restablecer</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="section-card">
+                            <div class="section-title">Subtítulo opcional de cabecera</div>
+                            <p class="section-desc">Por defecto está vacío (solo se muestra "GYM Toñi"). Si lo dejas en blanco, no aparecerá nada debajo del título.</p>
+                            <form class="form-grid" onsubmit="saveHeaderSubtitle(event)">
+                                <div class="form-group" style="grid-column: span 2;">
+                                    <label class="form-label" for="header-subtitle-input">Subtítulo debajo de GYM Toñi</label>
+                                    <input id="header-subtitle-input" class="form-input" type="text" maxlength="60" placeholder="Dejar en blanco para no mostrar nada">
+                                </div>
+                                <button type="submit" class="btn btn-orange">Guardar</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- 6. ADMINS -->
+                    <div id="tab-admins" class="tab-panel hidden" style="display:flex; flex-direction:column; gap:14px;">
+                        <div class="section-card">
+                            <div class="section-title">Añadir cuenta de administrador</div>
+                            <form class="form-grid" onsubmit="addAdmin(event)">
+                                <div class="form-group">
+                                    <label class="form-label" for="adm-name">Nombre</label>
+                                    <input id="adm-name" class="form-input" type="text" required placeholder="Ej. Toñi">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="adm-email">Correo</label>
+                                    <input id="adm-email" class="form-input" type="email" required placeholder="toni@gymtoni.es">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="adm-pass">Contraseña</label>
+                                    <input id="adm-pass" class="form-input" type="text" required placeholder="Contraseña">
+                                </div>
+                                <button type="submit" class="btn btn-orange">+ Crear</button>
+                            </form>
+                        </div>
+
+                        <div class="section-card">
+                            <div class="section-title">Cuentas administradoras</div>
+                            <div id="admins-list" class="items-list"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            /* =========================================================
+               CONFIGURACIÓN DE FIREBASE FIRESTORE
+               ========================================================= */
+            var firebaseConfig = {
+                apiKey: "AIzaSyAdf-S-M6Z_3wgsNfxSHDW9nem8SPKwEBA",
+                authDomain: "gym-toni.firebaseapp.com",
+                projectId: "gym-toni",
+                storageBucket: "gym-toni.firebasestorage.app",
+                messagingSenderId: "931870746251",
+                appId: "1:931870746251:web:baed6df914cdaedb81168e"
+            };
+
+            var STORAGE_KEY = 'gym_toni_carteleria_estado_v1';
+
+            var DEFAULT_STATE = {
+                displayMode: 'youtube',
+                activeChannelId: 'ch-1',
+                activeImageId: null,
+                headerSubtitle: '',
+                rotationSeconds: 7,
+                showBottomBar: true,
+                customLogoDataUrl: null,
+                channels: [
+                    {
+                        id: 'ch-1',
+                        name: 'Música Entrenamiento (Demo)',
+                        url: 'https://www.youtube.com/watch?v=jfKfPfyJRdk'
+                    }
+                ],
+                images: [],
+                topNotices: [
+                    { id: 'tn-1', text: 'A las 20:00h comienza Spinning', active: true },
+                    { id: 'tn-2', text: 'Cada gota de sudor cuenta', active: true },
+                    { id: 'tn-3', text: 'Recuerda usar tu toalla en las máquinas', active: true }
+                ],
+                bottomNotices: [
+                    { id: 'bn-1', text: 'Mañana cerrado por fiesta local', active: true }
+                ],
+                admins: [
+                    { id: 'adm-1', name: 'Administrador Principal', email: 'admin@gymtoni.es', pass: 'gym2026' }
+                ]
+            };
+
+            var db = null;
+            var docRef = null;
+            var firebaseReady = false;
+            var isSyncingFromRemote = false;
+
+            var appState = loadLocalState();
+            var currentUser = null;
+            var currentNoticeIdx = 0;
+            var rotationTimer = null;
+            var pendingImageDataUrl = null;
+            var toastTimer = null;
+
+            function cloneDefaultState() {
+                return JSON.parse(JSON.stringify(DEFAULT_STATE));
+            }
+
+            function normalizeState(raw) {
+                var base = cloneDefaultState();
+                var parsed = raw || {};
+                return {
+                    displayMode: parsed.displayMode === 'image' ? 'image' : 'youtube',
+                    activeChannelId: parsed.activeChannelId !== undefined ? parsed.activeChannelId : base.activeChannelId,
+                    activeImageId: parsed.activeImageId !== undefined ? parsed.activeImageId : null,
+                    headerSubtitle: typeof parsed.headerSubtitle === 'string' ? parsed.headerSubtitle : '',
+                    rotationSeconds: Number(parsed.rotationSeconds) >= 3 ? Number(parsed.rotationSeconds) : 7,
+                    showBottomBar: typeof parsed.showBottomBar === 'boolean' ? parsed.showBottomBar : true,
+                    customLogoDataUrl: parsed.customLogoDataUrl || null,
+                    channels: Array.isArray(parsed.channels) ? parsed.channels : base.channels,
+                    images: Array.isArray(parsed.images) ? parsed.images : [],
+                    topNotices: Array.isArray(parsed.topNotices) ? parsed.topNotices : base.topNotices,
+                    bottomNotices: Array.isArray(parsed.bottomNotices) ? parsed.bottomNotices : base.bottomNotices,
+                    admins: Array.isArray(parsed.admins) && parsed.admins.length > 0 ? parsed.admins : base.admins
+                };
+            }
+
+            function loadLocalState() {
+                try {
+                    var raw = window.localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        return normalizeState(JSON.parse(raw));
+                    }
+                } catch (err) {
+                    console.warn('No se pudo leer localStorage:', err);
+                }
+                return cloneDefaultState();
+            }
+
+            function saveLocalState() {
+                try {
+                    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                } catch (err) {
+                    console.warn('No se pudo guardar en localStorage:', err);
+                }
+            }
+
+            function updateSyncBadge(statusText, isOnline) {
+                var badge = document.getElementById('sync-status-badge');
+                if (!badge) return;
+                badge.textContent = statusText;
+                badge.className = 'sync-badge ' + (isOnline ? 'online' : 'offline');
+            }
+
+            /* Inicializa Firebase y escucha en tiempo real el documento carteleria/estado */
+            function initFirebase() {
+                try {
+                    if (typeof firebase === 'undefined' || !firebase.initializeApp) {
+                        updateSyncBadge('Modo local', false);
+                        return;
+                    }
+                    if (!firebase.apps.length) {
+                        firebase.initializeApp(firebaseConfig);
+                    }
+                    db = firebase.firestore();
+                    docRef = db.collection('carteleria').doc('estado');
+                    firebaseReady = true;
+
+                    docRef.onSnapshot(function(snapshot) {
+                        if (snapshot.exists) {
+                            isSyncingFromRemote = true;
+                            appState = normalizeState(snapshot.data());
+                            saveLocalState();
+                            renderAll();
+                            restartTopNoticeRotation();
+                            isSyncingFromRemote = false;
+                            updateSyncBadge('Firebase en vivo', true);
+                        } else {
+                            // Si el documento aún no existe, lo inicializamos con el estado por defecto
+                            docRef.set(appState).then(function() {
+                                updateSyncBadge('Firebase en vivo', true);
+                            }).catch(function(err) {
+                                console.warn('No se pudo crear el documento inicial en Firestore:', err);
+                                updateSyncBadge('Modo local', false);
+                            });
+                        }
+                    }, function(error) {
+                        console.warn('Error escuchando Firestore (usando respaldo local):', error);
+                        updateSyncBadge('Respaldo local', false);
+                    });
+                } catch (err) {
+                    console.warn('Firebase no disponible, usando localStorage:', err);
+                    updateSyncBadge('Modo local', false);
+                }
+            }
+
+            function saveState() {
+                saveLocalState();
+                renderAll();
+
+                if (firebaseReady && docRef && !isSyncingFromRemote) {
+                    docRef.set(appState, { merge: true }).then(function() {
+                        updateSyncBadge('Firebase en vivo', true);
+                    }).catch(function(err) {
+                        console.warn('Error guardando en Firestore:', err);
+                        updateSyncBadge('Respaldo local', false);
+                        showToast('Guardado en local (sin conexión a Firebase)', 'error');
+                    });
+                }
+            }
+
+            function escapeHtml(str) {
+                if (typeof str !== 'string') return '';
+                return str
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function showToast(msg, type) {
+                var el = document.getElementById('toast');
+                if (!el) return;
+                el.textContent = msg;
+                el.className = 'toast' + (type === 'error' ? ' error' : '');
+                if (toastTimer) clearTimeout(toastTimer);
+                toastTimer = setTimeout(function() {
+                    el.classList.add('hidden');
+                }, 2800);
+            }
+
+            /* Conversor automático de URLs de YouTube (vídeo, shorts, directos, listas, ID) a /embed/ */
+            function parseYouTubeEmbedUrl(input) {
+                if (!input) return '';
+                var val = String(input).trim();
+
+                if (val.indexOf('youtube.com/embed/') !== -1) {
+                    return val;
+                }
+
+                // ID directo de 11 caracteres
+                if (/^[a-zA-Z0-9_-]{11}$/.test(val)) {
+                    return 'https://www.youtube.com/embed/' + val + '?autoplay=1&rel=0';
+                }
+
+                // Playlist explícita (sin vídeo concreto)
+                var listMatch = val.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+                if (listMatch && listMatch[1] &&
+                    val.indexOf('watch?v=') === -1 &&
+                    val.indexOf('youtu.be/') === -1 &&
+                    val.indexOf('/shorts/') === -1 &&
+                    val.indexOf('/live/') === -1) {
+                    return 'https://www.youtube.com/embed/videoseries?list=' + listMatch[1] + '&autoplay=1&rel=0';
+                }
+
+                // Vídeo estándar, corto, directo o enlace corto youtu.be
+                var videoMatch = val.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/|youtube\.com\/live\/)([a-zA-Z0-9_-]{11})/);
+                if (videoMatch && videoMatch[1]) {
+                    var embed = 'https://www.youtube.com/embed/' + videoMatch[1] + '?autoplay=1&rel=0';
+                    if (listMatch && listMatch[1]) {
+                        embed += '&list=' + listMatch[1];
+                    }
+                    return embed;
+                }
+
+                return '';
+            }
+
+            /* =========================================================
+               RENDERIZADO DE LA VISTA TV
+               ========================================================= */
+            function bindLogoFallbacks() {
+                var imgs = document.querySelectorAll('[data-logo-img]');
+                for (var i = 0; i < imgs.length; i++) {
+                    (function(img) {
+                        img.onerror = function() {
+                            img.classList.add('hidden');
+                            var fb = img.parentElement.querySelector('[data-logo-fallback]');
+                            if (fb) fb.classList.remove('hidden');
+                        };
+                        img.onload = function() {
+                            img.classList.remove('hidden');
+                            var fb = img.parentElement.querySelector('[data-logo-fallback]');
+                            if (fb) fb.classList.add('hidden');
+                        };
+                    })(imgs[i]);
+                }
+            }
+
+            function renderLogosAndHeader() {
+                var src = appState.customLogoDataUrl || 'logogym.png';
+                var imgs = document.querySelectorAll('[data-logo-img]');
+                for (var i = 0; i < imgs.length; i++) {
+                    if (imgs[i].getAttribute('src') !== src) {
+                        imgs[i].setAttribute('src', src);
+                    }
+                }
+
+                var subEl = document.getElementById('tv-subtitle');
+                var subText = (appState.headerSubtitle || '').trim();
+                if (subText) {
+                    subEl.textContent = subText;
+                    subEl.classList.remove('hidden');
+                } else {
+                    subEl.textContent = '';
+                    subEl.classList.add('hidden');
+                }
+            }
+
+            function renderTVPlayer() {
+                var iframe = document.getElementById('tv-youtube-iframe');
+                var imgView = document.getElementById('tv-image-view');
+                var imgEl = document.getElementById('tv-image-el');
+                var placeholder = document.getElementById('tv-placeholder');
+
+                if (appState.displayMode === 'image') {
+                    var activeImg = null;
+                    for (var i = 0; i < appState.images.length; i++) {
+                        if (appState.images[i].id === appState.activeImageId) {
+                            activeImg = appState.images[i];
+                            break;
+                        }
+                    }
+
+                    iframe.classList.add('hidden');
+                    if (iframe.getAttribute('src') !== '') {
+                        iframe.setAttribute('src', '');
+                    }
+
+                    if (!activeImg || !activeImg.src) {
+                        imgView.classList.add('hidden');
+                        placeholder.classList.remove('hidden');
+                        return;
+                    }
+
+                    placeholder.classList.add('hidden');
+                    imgView.classList.remove('hidden');
+                    if (imgEl.getAttribute('src') !== activeImg.src) {
+                        imgEl.setAttribute('src', activeImg.src);
+                    }
+                    imgEl.setAttribute('alt', activeImg.title || 'Imagen en pantalla');
+                    return;
+                }
+
+                // Modo YouTube
+                imgView.classList.add('hidden');
+                var activeCh = null;
+                for (var j = 0; j < appState.channels.length; j++) {
+                    if (appState.channels[j].id === appState.activeChannelId) {
+                        activeCh = appState.channels[j];
+                        break;
+                    }
+                }
+
+                if (!activeCh) {
+                    iframe.classList.add('hidden');
+                    if (iframe.getAttribute('src') !== '') {
+                        iframe.setAttribute('src', '');
+                    }
+                    placeholder.classList.remove('hidden');
+                    return;
+                }
+
+                var embedUrl = parseYouTubeEmbedUrl(activeCh.url);
+                if (!embedUrl) {
+                    iframe.classList.add('hidden');
+                    placeholder.classList.remove('hidden');
+                    return;
+                }
+
+                placeholder.classList.add('hidden');
+                iframe.classList.remove('hidden');
+                if (iframe.getAttribute('src') !== embedUrl) {
+                    iframe.setAttribute('src', embedUrl);
+                }
+            }
+
+            function getActiveTopNotices() {
+                var arr = [];
+                for (var i = 0; i < appState.topNotices.length; i++) {
+                    if (appState.topNotices[i].active) {
+                        arr.push(appState.topNotices[i].text);
+                    }
+                }
+                return arr;
+            }
+
+            function showNextTopNotice() {
+                var el = document.getElementById('tv-top-notice');
+                var actives = getActiveTopNotices();
+                if (actives.length === 0) {
+                    el.textContent = '¡Bienvenido a GYM Toñi!';
+                    return;
+                }
+                if (currentNoticeIdx >= actives.length) {
+                    currentNoticeIdx = 0;
+                }
+                el.classList.add('fade-out');
+                setTimeout(function() {
+                    el.textContent = actives[currentNoticeIdx];
+                    el.classList.remove('fade-out');
+                    currentNoticeIdx = (currentNoticeIdx + 1) % actives.length;
+                }, 300);
+            }
+
+            function restartTopNoticeRotation() {
+                if (rotationTimer) clearInterval(rotationTimer);
+                var actives = getActiveTopNotices();
+                var el = document.getElementById('tv-top-notice');
+                if (actives.length > 0) {
+                    el.textContent = actives[0];
+                    currentNoticeIdx = actives.length > 1 ? 1 : 0;
+                } else {
+                    el.textContent = '¡Bienvenido a GYM Toñi!';
+                }
+                var ms = Math.max(3, Number(appState.rotationSeconds) || 7) * 1000;
+                rotationTimer = setInterval(showNextTopNotice, ms);
+            }
+
+            function renderBottomBar() {
+                var bar = document.getElementById('tv-bottom-bar');
+                var track = document.getElementById('tv-marquee-text');
+                var actives = [];
+                for (var i = 0; i < appState.bottomNotices.length; i++) {
+                    if (appState.bottomNotices[i].active) {
+                        actives.push(appState.bottomNotices[i].text);
+                    }
+                }
+
+                if (!appState.showBottomBar || actives.length === 0) {
+                    bar.classList.add('hidden');
+                    return;
+                }
+
+                bar.classList.remove('hidden');
+                track.textContent = actives.join('   •   ');
+            }
+
+            function updateClock() {
+                var now = new Date();
+                var h = String(now.getHours()).padStart(2, '0');
+                var m = String(now.getMinutes()).padStart(2, '0');
+                var s = String(now.getSeconds()).padStart(2, '0');
+                document.getElementById('tv-clock-time').textContent = h + ':' + m + ':' + s;
+
+                var dateStr = '';
+                try {
+                    dateStr = now.toLocaleDateString('es-ES', {
+                        weekday: 'short',
+                        day: 'numeric',
+                        month: 'short'
+                    });
+                } catch (e) {
+                    dateStr = now.getDate() + '/' + (now.getMonth() + 1) + '/' + now.getFullYear();
+                }
+                document.getElementById('tv-clock-date').textContent = dateStr;
+            }
+
+            /* =========================================================
+               PANEL ADMIN: AUTH Y PESTAÑAS
+               ========================================================= */
+            function updateModeBadge() {
+                var badge = document.getElementById('admin-mode-badge');
+                if (!badge) return;
+                if (appState.displayMode === 'image') {
+                    badge.textContent = 'Imagen';
+                    badge.classList.add('image-mode');
+                } else {
+                    badge.textContent = 'YouTube';
+                    badge.classList.remove('image-mode');
+                }
+            }
+
+            function updateAuthUI() {
+                var loginView = document.getElementById('login-view');
+                var dashView = document.getElementById('dashboard-view');
+                var pill = document.getElementById('admin-user-pill');
+                var badge = document.getElementById('admin-mode-badge');
+                var logoutBtn = document.getElementById('btn-logout');
+
+                if (currentUser) {
+                    loginView.classList.add('hidden');
+                    dashView.classList.remove('hidden');
+                    pill.textContent = currentUser.email;
+                    pill.classList.remove('hidden');
+                    badge.classList.remove('hidden');
+                    logoutBtn.classList.remove('hidden');
+                    updateModeBadge();
+                } else {
+                    loginView.classList.remove('hidden');
+                    dashView.classList.add('hidden');
+                    pill.classList.add('hidden');
+                    badge.classList.add('hidden');
+                    logoutBtn.classList.add('hidden');
+                }
+            }
+
+            window.openAdminModal = function() {
+                document.getElementById('admin-modal').classList.remove('hidden');
+                updateAuthUI();
+                renderAdminLists();
+            };
+
+            window.closeAdminModal = function() {
+                document.getElementById('admin-modal').classList.add('hidden');
+            };
+
+            window.handleLogin = function(event) {
+                event.preventDefault();
+                var email = document.getElementById('login-email').value.trim().toLowerCase();
+                var pass = document.getElementById('login-pass').value;
+                var errBox = document.getElementById('login-error');
+
+                var matched = null;
+                for (var i = 0; i < appState.admins.length; i++) {
+                    if (appState.admins[i].email.toLowerCase() === email && appState.admins[i].pass === pass) {
+                        matched = appState.admins[i];
+                        break;
+                    }
+                }
+
+                if (!matched) {
+                    errBox.textContent = 'Correo o contraseña incorrectos.';
+                    errBox.classList.remove('hidden');
+                    return;
+                }
+
+                errBox.classList.add('hidden');
+                currentUser = matched;
+                updateAuthUI();
+                renderAdminLists();
+                showToast('Sesión iniciada');
+            };
+
+            window.enterQuickMode = function() {
+                currentUser = appState.admins[0] || { name: 'Admin', email: 'admin@gymtoni.es' };
+                document.getElementById('login-error').classList.add('hidden');
+                updateAuthUI();
+                renderAdminLists();
+                showToast('Acceso rápido activado');
+            };
+
+            window.handleLogout = function() {
+                currentUser = null;
+                updateAuthUI();
+            };
+
+            window.switchTab = function(tabName) {
+                var btns = document.querySelectorAll('.tab-btn');
+                for (var i = 0; i < btns.length; i++) {
+                    btns[i].classList.toggle('active', btns[i].getAttribute('data-tab') === tabName);
+                }
+                var panels = document.querySelectorAll('.tab-panel');
+                for (var j = 0; j < panels.length; j++) {
+                    panels[j].classList.toggle('hidden', panels[j].id !== 'tab-' + tabName);
+                }
+            };
+
+            /* =========================================================
+               ACCIONES CRUD DEL PANEL ADMIN
+               ========================================================= */
+            window.addChannel = function(event) {
+                event.preventDefault();
+                var name = document.getElementById('ch-name').value.trim();
+                var url = document.getElementById('ch-url').value.trim();
+                if (!name || !url) return;
+
+                if (!parseYouTubeEmbedUrl(url)) {
+                    showToast('Enlace o ID de YouTube no válido', 'error');
+                    return;
+                }
+
+                appState.channels.push({
+                    id: 'ch-' + Date.now(),
+                    name: name,
+                    url: url
+                });
+                event.target.reset();
+                saveState();
+                showToast('Canal añadido');
+            };
+
+            window.projectChannel = function(id) {
+                appState.activeChannelId = id;
+                appState.displayMode = 'youtube';
+                saveState();
+                showToast('Mostrando YouTube en TV');
+            };
+
+            window.deleteChannel = function(id) {
+                appState.channels = appState.channels.filter(function(c) { return c.id !== id; });
+                if (appState.activeChannelId === id) {
+                    appState.activeChannelId = appState.channels.length > 0 ? appState.channels[0].id : null;
+                }
+                saveState();
+                showToast('Canal eliminado');
+            };
+
+            window.handleImageFileSelect = function(event) {
+                var file = event.target.files && event.target.files[0];
+                var label = document.getElementById('img-file-label');
+                if (!file) {
+                    pendingImageDataUrl = null;
+                    label.textContent = 'Elegir archivo';
+                    return;
+                }
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    pendingImageDataUrl = e.target.result;
+                    label.textContent = file.name.length > 16 ? file.name.slice(0, 14) + '...' : file.name;
+                };
+                reader.readAsDataURL(file);
+            };
+
+            window.addImage = function(event) {
+                event.preventDefault();
+                var title = document.getElementById('img-title').value.trim();
+                var url = document.getElementById('img-url').value.trim();
+                var src = pendingImageDataUrl || url;
+
+                if (!title) return;
+                if (!src) {
+                    showToast('Sube una imagen o escribe una URL', 'error');
+                    return;
+                }
+
+                appState.images.unshift({
+                    id: 'img-' + Date.now(),
+                    title: title,
+                    src: src
+                });
+                pendingImageDataUrl = null;
+                document.getElementById('img-file-label').textContent = 'Elegir archivo';
+                event.target.reset();
+                saveState();
+                showToast('Imagen guardada');
+            };
+
+            window.showImageOnTV = function(id) {
+                appState.activeImageId = id;
+                appState.displayMode = 'image';
+                saveState();
+                showToast('Mostrando imagen en TV');
+            };
+
+            window.deleteImage = function(id) {
+                appState.images = appState.images.filter(function(img) { return img.id !== id; });
+                if (appState.activeImageId === id) {
+                    appState.activeImageId = appState.images.length > 0 ? appState.images[0].id : null;
+                    if (!appState.activeImageId) appState.displayMode = 'youtube';
+                }
+                saveState();
+                showToast('Imagen eliminada');
+            };
+
+            window.addTopNotice = function(event) {
+                event.preventDefault();
+                var text = document.getElementById('top-notice-input').value.trim();
+                if (!text) return;
+                appState.topNotices.push({
+                    id: 'tn-' + Date.now(),
+                    text: text,
+                    active: true
+                });
+                event.target.reset();
+                saveState();
+                restartTopNoticeRotation();
+                showToast('Aviso superior añadido');
+            };
+
+            window.toggleTopNotice = function(id) {
+                for (var i = 0; i < appState.topNotices.length; i++) {
+                    if (appState.topNotices[i].id === id) {
+                        appState.topNotices[i].active = !appState.topNotices[i].active;
+                        break;
+                    }
+                }
+                saveState();
+                restartTopNoticeRotation();
+            };
+
+            window.deleteTopNotice = function(id) {
+                appState.topNotices = appState.topNotices.filter(function(t) { return t.id !== id; });
+                saveState();
+                restartTopNoticeRotation();
+                showToast('Aviso eliminado');
+            };
+
+            window.updateRotationSpeed = function(val) {
+                var num = Math.min(60, Math.max(3, parseInt(val, 10) || 7));
+                appState.rotationSeconds = num;
+                saveState();
+                restartTopNoticeRotation();
+                showToast('Velocidad actualizada a ' + num + 's');
+            };
+
+            window.toggleBottomBar = function() {
+                appState.showBottomBar = !appState.showBottomBar;
+                saveState();
+                showToast(appState.showBottomBar ? 'Barra inferior visible' : 'Barra inferior oculta');
+            };
+
+            window.addBottomNotice = function(event) {
+                event.preventDefault();
+                var text = document.getElementById('bottom-notice-input').value.trim();
+                if (!text) return;
+                appState.bottomNotices.push({
+                    id: 'bn-' + Date.now(),
+                    text: text,
+                    active: true
+                });
+                event.target.reset();
+                saveState();
+                showToast('Aviso inferior añadido');
+            };
+
+            window.toggleBottomNotice = function(id) {
+                for (var i = 0; i < appState.bottomNotices.length; i++) {
+                    if (appState.bottomNotices[i].id === id) {
+                        appState.bottomNotices[i].active = !appState.bottomNotices[i].active;
+                        break;
+                    }
+                }
+                saveState();
+            };
+
+            window.deleteBottomNotice = function(id) {
+                appState.bottomNotices = appState.bottomNotices.filter(function(b) { return b.id !== id; });
+                saveState();
+                showToast('Aviso eliminado');
+            };
+
+            window.handleLogoUpload = function(event) {
+                var file = event.target.files && event.target.files[0];
+                if (!file) return;
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    appState.customLogoDataUrl = e.target.result;
+                    saveState();
+                    showToast('Logo previsualizado');
+                };
+                reader.readAsDataURL(file);
+            };
+
+            window.resetLogo = function() {
+                appState.customLogoDataUrl = null;
+                saveState();
+                showToast('Logo restablecido a logogym.png');
+            };
+
+            window.saveHeaderSubtitle = function(event) {
+                event.preventDefault();
+                var val = document.getElementById('header-subtitle-input').value.trim();
+                appState.headerSubtitle = val;
+                saveState();
+                showToast(val ? 'Subtítulo guardado' : 'Subtítulo eliminado');
+            };
+
+            window.addAdmin = function(event) {
+                event.preventDefault();
+                var name = document.getElementById('adm-name').value.trim();
+                var email = document.getElementById('adm-email').value.trim().toLowerCase();
+                var pass = document.getElementById('adm-pass').value;
+                if (!name || !email || !pass) return;
+
+                for (var i = 0; i < appState.admins.length; i++) {
+                    if (appState.admins[i].email.toLowerCase() === email) {
+                        showToast('Ese correo ya existe', 'error');
+                        return;
+                    }
+                }
+
+                appState.admins.push({
+                    id: 'adm-' + Date.now(),
+                    name: name,
+                    email: email,
+                    pass: pass
+                });
+                event.target.reset();
+                saveState();
+                showToast('Administrador creado');
+            };
+
+            window.deleteAdmin = function(id) {
+                if (appState.admins.length <= 1) {
+                    showToast('Debe quedar al menos un administrador', 'error');
+                    return;
+                }
+                appState.admins = appState.admins.filter(function(a) { return a.id !== id; });
+                saveState();
+                showToast('Administrador eliminado');
+            };
+
+            /* =========================================================
+               RENDERIZADO DE LISTAS EN PANEL ADMIN
+               ========================================================= */
+            function renderAdminLists() {
+                updateModeBadge();
+
+                // Canales YouTube
+                var chList = document.getElementById('channels-list');
+                if (appState.channels.length === 0) {
+                    chList.innerHTML = '<p class="item-sub">No hay canales guardados.</p>';
+                } else {
+                    var chHtml = '';
+                    for (var i = 0; i < appState.channels.length; i++) {
+                        var ch = appState.channels[i];
+                        var isChActive = appState.displayMode === 'youtube' && ch.id === appState.activeChannelId;
+                        chHtml += '<div class="list-item ' + (isChActive ? 'is-active' : '') + '">' +
+                            '<div class="item-info">' +
+                                '<div class="item-title-row">' +
+                                    '<span class="item-title">' + escapeHtml(ch.name) + '</span>' +
+                                    (isChActive ? '<span class="badge badge-orange">EN TV</span>' : '') +
+                                '</div>' +
+                                '<span class="item-sub">' + escapeHtml(ch.url) + '</span>' +
+                            '</div>' +
+                            '<div class="item-actions">' +
+                                '<button type="button" class="btn ' + (isChActive ? 'btn-orange' : 'btn-blue') + ' btn-sm" onclick="projectChannel(\'' + ch.id + '\')">' + (isChActive ? 'En TV' : 'Ver en TV') + '</button>' +
+                                '<button type="button" class="btn btn-danger btn-sm" onclick="deleteChannel(\'' + ch.id + '\')">Borrar</button>' +
+                            '</div>' +
+                        '</div>';
+                    }
+                    chList.innerHTML = chHtml;
+                }
+
+                // Imágenes
+                var imgList = document.getElementById('images-list');
+                if (appState.images.length === 0) {
+                    imgList.innerHTML = '<p class="item-sub">No hay imágenes guardadas todavía.</p>';
+                } else {
+                    var imgHtml = '';
+                    for (var j = 0; j < appState.images.length; j++) {
+                        var img = appState.images[j];
+                        var isImgActive = appState.displayMode === 'image' && img.id === appState.activeImageId;
+                        imgHtml += '<div class="list-item ' + (isImgActive ? 'is-active' : '') + '">' +
+                            '<img class="thumb-preview" src="' + escapeHtml(img.src) + '" alt="' + escapeHtml(img.title) + '">' +
+                            '<div class="item-info">' +
+                                '<div class="item-title-row">' +
+                                    '<span class="item-title">' + escapeHtml(img.title) + '</span>' +
+                                    (isImgActive ? '<span class="badge badge-teal">EN TV</span>' : '') +
+                                '</div>' +
+                            '</div>' +
+                            '<div class="item-actions">' +
+                                '<button type="button" class="btn ' + (isImgActive ? 'btn-orange' : 'btn-blue') + ' btn-sm" onclick="showImageOnTV(\'' + img.id + '\')">' + (isImgActive ? 'En TV' : 'Ver en TV') + '</button>' +
+                                '<button type="button" class="btn btn-danger btn-sm" onclick="deleteImage(\'' + img.id + '\')">Borrar</button>' +
+                            '</div>' +
+                        '</div>';
+                    }
+                    imgList.innerHTML = imgHtml;
+                }
+
+                // Avisos superiores
+                var rotInput = document.getElementById('rotation-seconds-input');
+                if (rotInput && document.activeElement !== rotInput) {
+                    rotInput.value = appState.rotationSeconds || 7;
+                }
+                var tnList = document.getElementById('top-notices-list');
+                if (appState.topNotices.length === 0) {
+                    tnList.innerHTML = '<p class="item-sub">No hay avisos superiores.</p>';
+                } else {
+                    var tnHtml = '';
+                    for (var k = 0; k < appState.topNotices.length; k++) {
+                        var tn = appState.topNotices[k];
+                        tnHtml += '<div class="list-item">' +
+                            '<div class="item-info">' +
+                                '<div class="item-title-row">' +
+                                    '<span class="item-title">' + escapeHtml(tn.text) + '</span>' +
+                                    '<span class="badge ' + (tn.active ? 'badge-teal' : '') + '">' + (tn.active ? 'Activo' : 'Oculto') + '</span>' +
+                                '</div>' +
+                            '</div>' +
+                            '<div class="item-actions">' +
+                                '<button type="button" class="btn btn-outline btn-sm" onclick="toggleTopNotice(\'' + tn.id + '\')">' + (tn.active ? 'Desactivar' : 'Activar') + '</button>' +
+                                '<button type="button" class="btn btn-danger btn-sm" onclick="deleteTopNotice(\'' + tn.id + '\')">Borrar</button>' +
+                            '</div>' +
+                        '</div>';
+                    }
+                    tnList.innerHTML = tnHtml;
+                }
+
+                // Avisos inferiores
+                var toggleBtn = document.getElementById('btn-toggle-bottom-bar');
+                if (toggleBtn) {
+                    toggleBtn.textContent = appState.showBottomBar ? 'Ocultar barra' : 'Mostrar barra';
+                }
+                var bnList = document.getElementById('bottom-notices-list');
+                if (appState.bottomNotices.length === 0) {
+                    bnList.innerHTML = '<p class="item-sub">No hay avisos inferiores.</p>';
+                } else {
+                    var bnHtml = '';
+                    for (var m = 0; m < appState.bottomNotices.length; m++) {
+                        var bn = appState.bottomNotices[m];
+                        bnHtml += '<div class="list-item">' +
+                            '<div class="item-info">' +
+                                '<div class="item-title-row">' +
+                                    '<span class="item-title">' + escapeHtml(bn.text) + '</span>' +
+                                    '<span class="badge ' + (bn.active ? 'badge-orange' : '') + '">' + (bn.active ? 'Activo' : 'Oculto') + '</span>' +
+                                '</div>' +
+                            '</div>' +
+                            '<div class="item-actions">' +
+                                '<button type="button" class="btn btn-outline btn-sm" onclick="toggleBottomNotice(\'' + bn.id + '\')">' + (bn.active ? 'Desactivar' : 'Activar') + '</button>' +
+                                '<button type="button" class="btn btn-danger btn-sm" onclick="deleteBottomNotice(\'' + bn.id + '\')">Borrar</button>' +
+                            '</div>' +
+                        '</div>';
+                    }
+                    bnList.innerHTML = bnHtml;
+                }
+
+                // Subtítulo cabecera
+                var subInput = document.getElementById('header-subtitle-input');
+                if (subInput && document.activeElement !== subInput) {
+                    subInput.value = appState.headerSubtitle || '';
+                }
+
+                // Admins
+                var admList = document.getElementById('admins-list');
+                var admHtml = '';
+                for (var n = 0; n < appState.admins.length; n++) {
+                    var adm = appState.admins[n];
+                    admHtml += '<div class="list-item">' +
+                        '<div class="item-info">' +
+                            '<span class="item-title">' + escapeHtml(adm.name) + '</span>' +
+                            '<span class="item-sub">' + escapeHtml(adm.email) + '</span>' +
+                        '</div>' +
+                        '<div class="item-actions">' +
+                            '<button type="button" class="btn btn-danger btn-sm" onclick="deleteAdmin(\'' + adm.id + '\')">Borrar</button>' +
+                        '</div>' +
+                    '</div>';
+                }
+                admList.innerHTML = admHtml;
+            }
+
+            function renderAll() {
+                renderLogosAndHeader();
+                renderTVPlayer();
+                renderBottomBar();
+                renderAdminLists();
+            }
+
+            /* Sincronización entre pestañas locales si no hay red */
+            window.addEventListener('storage', function(e) {
+                if (e.key === STORAGE_KEY) {
+                    appState = loadLocalState();
+                    renderAll();
+                    restartTopNoticeRotation();
+                }
+            });
+
+            /* Arranque */
+            bindLogoFallbacks();
+            renderAll();
+            restartTopNoticeRotation();
+            updateClock();
+            setInterval(updateClock, 1000);
+            initFirebase();
+        })();
+    </script>
+</body>
+</html>
