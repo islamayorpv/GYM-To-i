@@ -2,8 +2,15 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>GYM Toñi - Cartelería Digital</title>
+    <link rel="icon" type="image/png" href="logogym.png">
+    <link rel="apple-touch-icon" href="logogym.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="GYM Toñi">
+    <meta name="theme-color" content="#1D2935">
+    <link rel="manifest" href="manifest.json">
 
     <!-- Firebase SDK Compat 10.12.2 -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -753,6 +760,66 @@
             color: #FCA5A5;
         }
 
+        /* =========================================================
+           AVISO FLASH (SUPERPOSICIÓN TEMPORAL EN PANTALLA)
+           ========================================================= */
+        .flash-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 150;
+            background-color: rgba(14, 21, 28, 0.88);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 28px;
+            pointer-events: none;
+            animation: flashFadeIn 0.35s ease;
+        }
+
+        .flash-card {
+            background: linear-gradient(135deg, var(--bg-panel) 0%, #243342 100%);
+            border: 4px solid var(--accent-orange);
+            border-radius: 24px;
+            padding: 40px 48px;
+            max-width: 820px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+        }
+
+        .flash-badge {
+            display: inline-block;
+            background-color: var(--accent-orange);
+            color: var(--bg-dark);
+            font-size: 0.95rem;
+            font-weight: 900;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            padding: 6px 18px;
+            border-radius: 999px;
+            margin-bottom: 18px;
+        }
+
+        .flash-text {
+            font-size: clamp(1.8rem, 4.2vw, 3.2rem);
+            font-weight: 900;
+            color: var(--accent-cream);
+            line-height: 1.2;
+            word-wrap: break-word;
+        }
+
+        .flash-countdown {
+            margin-top: 22px;
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--accent-teal);
+        }
+
+        @keyframes flashFadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
         /* Responsive */
         @media (max-width: 720px) {
             .top-bar {
@@ -892,6 +959,7 @@
                     <button type="button" class="tab-btn" data-tab="images" onclick="switchTab('images')">Imágenes</button>
                     <button type="button" class="tab-btn" data-tab="top-notices" onclick="switchTab('top-notices')">Avisos Sup.</button>
                     <button type="button" class="tab-btn" data-tab="bottom-notices" onclick="switchTab('bottom-notices')">Avisos Inf.</button>
+                    <button type="button" class="tab-btn" data-tab="flash" onclick="switchTab('flash')">Aviso Flash</button>
                     <button type="button" class="tab-btn" data-tab="logo-header" onclick="switchTab('logo-header')">Logo / Cabecera</button>
                     <button type="button" class="tab-btn" data-tab="admins" onclick="switchTab('admins')">Admins</button>
                 </nav>
@@ -1006,6 +1074,31 @@
                         </div>
                     </div>
 
+                    <!-- 4B. AVISO FLASH -->
+                    <div id="tab-flash" class="tab-panel hidden" style="display:flex; flex-direction:column; gap:14px;">
+                        <div class="section-card">
+                            <div class="section-title">Enviar Aviso Flash a la pantalla</div>
+                            <p class="section-desc">Se superpone en el centro de la TV en grande durante los segundos que elijas y desaparece solo.</p>
+                            <form class="form-grid" onsubmit="sendFlashNotice(event)">
+                                <div class="form-group" style="grid-column: span 2;">
+                                    <label class="form-label" for="flash-input">Mensaje urgente</label>
+                                    <input id="flash-input" class="form-input" type="text" required maxlength="140" placeholder="Ej. La clase de las 19:00 pasa a la sala 2">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="flash-duration">Duración (segundos)</label>
+                                    <input id="flash-duration" class="form-input" type="number" min="5" max="60" value="15">
+                                </div>
+                                <button type="submit" class="btn btn-orange">Enviar ahora</button>
+                            </form>
+                        </div>
+                        <div class="section-card">
+                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                                <span class="section-desc">¿Quieres quitar un aviso flash antes de que acabe?</span>
+                                <button type="button" class="btn btn-danger btn-sm" onclick="clearFlashNotice()">Quitar de pantalla</button>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- 5. LOGO / CABECERA -->
                     <div id="tab-logo-header" class="tab-panel hidden" style="display:flex; flex-direction:column; gap:14px;">
                         <div class="section-card">
@@ -1070,6 +1163,15 @@
         </div>
     </div>
 
+    <!-- Superposición temporal de Aviso Flash -->
+    <div id="flash-overlay" class="flash-overlay hidden">
+        <div class="flash-card">
+            <div class="flash-badge">Aviso Flash</div>
+            <div id="flash-overlay-text" class="flash-text"></div>
+            <div id="flash-overlay-countdown" class="flash-countdown"></div>
+        </div>
+    </div>
+
     <div id="toast" class="toast hidden"></div>
 
     <script>
@@ -1097,6 +1199,7 @@
                 headerSubtitle: '',
                 rotationSeconds: 7,
                 showBottomBar: true,
+                flashNotice: null,
                 customLogoDataUrl: null,
                 channels: [
                     {
@@ -1145,6 +1248,7 @@
                     headerSubtitle: typeof parsed.headerSubtitle === 'string' ? parsed.headerSubtitle : '',
                     rotationSeconds: Number(parsed.rotationSeconds) >= 3 ? Number(parsed.rotationSeconds) : 7,
                     showBottomBar: typeof parsed.showBottomBar === 'boolean' ? parsed.showBottomBar : true,
+                    flashNotice: parsed.flashNotice && parsed.flashNotice.text ? parsed.flashNotice : null,
                     customLogoDataUrl: parsed.customLogoDataUrl || null,
                     channels: Array.isArray(parsed.channels) ? parsed.channels : base.channels,
                     images: Array.isArray(parsed.images) ? parsed.images : [],
@@ -1963,6 +2067,7 @@
                 renderLogosAndHeader();
                 renderTVPlayer();
                 renderBottomBar();
+                renderFlashNotice();
                 renderAdminLists();
             }
 
@@ -1975,6 +2080,96 @@
                 }
             });
 
+            /* =========================================================
+               AVISO FLASH (TEMPORAL) Y WAKE LOCK (PANTALLA DESPIERTA)
+               ========================================================= */
+            var flashTimer = null;
+
+            function renderFlashNotice() {
+                var overlay = document.getElementById('flash-overlay');
+                var textEl = document.getElementById('flash-overlay-text');
+                var countEl = document.getElementById('flash-overlay-countdown');
+                if (!overlay || !textEl || !countEl) return;
+
+                if (flashTimer) {
+                    clearInterval(flashTimer);
+                    flashTimer = null;
+                }
+
+                var flash = appState.flashNotice;
+                if (!flash || !flash.text || !flash.expiresAt) {
+                    overlay.classList.add('hidden');
+                    return;
+                }
+
+                var remainingMs = flash.expiresAt - Date.now();
+                if (remainingMs <= 0) {
+                    overlay.classList.add('hidden');
+                    return;
+                }
+
+                textEl.textContent = flash.text;
+                overlay.classList.remove('hidden');
+
+                function updateCountdown() {
+                    var rem = Math.ceil((flash.expiresAt - Date.now()) / 1000);
+                    if (rem <= 0) {
+                        overlay.classList.add('hidden');
+                        if (flashTimer) {
+                            clearInterval(flashTimer);
+                            flashTimer = null;
+                        }
+                    } else {
+                        countEl.textContent = 'Se cierra en ' + rem + 's';
+                    }
+                }
+
+                updateCountdown();
+                flashTimer = setInterval(updateCountdown, 500);
+            }
+
+            window.sendFlashNotice = function(event) {
+                event.preventDefault();
+                var input = document.getElementById('flash-input');
+                var durInput = document.getElementById('flash-duration');
+                var text = (input.value || '').trim();
+                var sec = Math.min(60, Math.max(5, parseInt(durInput.value, 10) || 15));
+                if (!text) return;
+
+                appState.flashNotice = {
+                    text: text,
+                    expiresAt: Date.now() + (sec * 1000)
+                };
+                input.value = '';
+                saveState();
+                showToast('Aviso Flash enviado (' + sec + 's)');
+            };
+
+            window.clearFlashNotice = function() {
+                appState.flashNotice = null;
+                saveState();
+                showToast('Aviso Flash quitado');
+            };
+
+            var wakeLockSentinel = null;
+            function requestWakeLock() {
+                if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+                    navigator.wakeLock.request('screen').then(function(sentinel) {
+                        wakeLockSentinel = sentinel;
+                        sentinel.addEventListener('release', function() {
+                            wakeLockSentinel = null;
+                        });
+                    }).catch(function() {
+                        // Algunos navegadores o TVs no lo soportan; fallamos en silencio
+                    });
+                }
+            }
+            document.addEventListener('visibilitychange', function() {
+                if (document.visibilityState === 'visible') {
+                    requestWakeLock();
+                }
+            });
+
             /* Arranque */
             bindLogoFallbacks();
             renderAll();
@@ -1982,6 +2177,7 @@
             updateClock();
             setInterval(updateClock, 1000);
             initFirebase();
+            requestWakeLock();
         })();
     </script>
 </body>

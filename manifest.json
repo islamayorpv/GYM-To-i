@@ -1,0 +1,22 @@
+{
+  "name": "GYM Toñi - Cartelería Digital",
+  "short_name": "GYM Toñi",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#1D2935",
+  "theme_color": "#1D2935",
+  "icons": [
+    {
+      "src": "logogym.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "logogym.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
