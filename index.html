@@ -2569,7 +2569,7 @@
                 for (var i = 0; i < EFFECTS_LIST.length; i++) {
                     var ef = EFFECTS_LIST[i];
                     var isAct = ef.id === active;
-                    html += '<button type="button" class="effect-card ' + (isAct ? 'is-active' : '') + '" onclick="selectEffect('' + ef.id + '')">' +
+                    html += '<button type="button" class="effect-card ' + (isAct ? 'is-active' : '') + '" onclick="selectEffect(\'' + ef.id + '\')">' +
                         '<span class="effect-icon">' + ef.icon + '</span>' +
                         '<span class="effect-name">' + escapeHtml(ef.name) + '</span>' +
                     '</button>';
