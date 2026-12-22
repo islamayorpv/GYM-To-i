@@ -820,6 +820,61 @@
             to { opacity: 1; transform: scale(1); }
         }
 
+        /* =========================================================
+           CAPA DE EFECTOS ANIMADOS (CANVAS SOBRE TODA LA PANTALLA)
+           ========================================================= */
+        #effects-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 40;
+            pointer-events: none;
+        }
+
+        .effects-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 10px;
+        }
+
+        .effect-card {
+            background-color: var(--bg-dark);
+            border: 2px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 14px 10px;
+            color: var(--text-main);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            text-align: center;
+            transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .effect-card:hover {
+            border-color: var(--accent-teal);
+            transform: translateY(-1px);
+        }
+
+        .effect-card.is-active {
+            border-color: var(--accent-orange);
+            background-color: rgba(232, 136, 47, 0.16);
+        }
+
+        .effect-icon {
+            font-size: 1.8rem;
+            line-height: 1;
+        }
+
+        .effect-name {
+            font-size: 0.85rem;
+            font-weight: 800;
+            color: var(--accent-cream);
+        }
+
         /* Responsive */
         @media (max-width: 720px) {
             .top-bar {
@@ -849,6 +904,8 @@
     </style>
 </head>
 <body>
+    <!-- Capa de efectos animados (no bloquea clics) -->
+    <canvas id="effects-canvas"></canvas>
     <!-- =========================================================
          VISTA TV (16:9)
          ========================================================= -->
@@ -960,6 +1017,7 @@
                     <button type="button" class="tab-btn" data-tab="top-notices" onclick="switchTab('top-notices')">Avisos Sup.</button>
                     <button type="button" class="tab-btn" data-tab="bottom-notices" onclick="switchTab('bottom-notices')">Avisos Inf.</button>
                     <button type="button" class="tab-btn" data-tab="flash" onclick="switchTab('flash')">Aviso Flash</button>
+                    <button type="button" class="tab-btn" data-tab="effects" onclick="switchTab('effects')">Efectos</button>
                     <button type="button" class="tab-btn" data-tab="logo-header" onclick="switchTab('logo-header')">Logo / Cabecera</button>
                     <button type="button" class="tab-btn" data-tab="admins" onclick="switchTab('admins')">Admins</button>
                 </nav>
@@ -1099,6 +1157,15 @@
                         </div>
                     </div>
 
+                    <!-- 4C. EFECTOS EN PANTALLA -->
+                    <div id="tab-effects" class="tab-panel hidden" style="display:flex; flex-direction:column; gap:14px;">
+                        <div class="section-card">
+                            <div class="section-title">Efectos visuales en pantalla</div>
+                            <p class="section-desc">Elige un efecto temático para que se anime suavemente sobre toda la tele en tiempo real. No bloquea el clic del logo.</p>
+                            <div id="effects-grid" class="effects-grid"></div>
+                        </div>
+                    </div>
+
                     <!-- 5. LOGO / CABECERA -->
                     <div id="tab-logo-header" class="tab-panel hidden" style="display:flex; flex-direction:column; gap:14px;">
                         <div class="section-card">
@@ -1200,6 +1267,7 @@
                 rotationSeconds: 7,
                 showBottomBar: true,
                 flashNotice: null,
+                activeEffect: 'none',
                 customLogoDataUrl: null,
                 channels: [
                     {
@@ -1249,6 +1317,7 @@
                     rotationSeconds: Number(parsed.rotationSeconds) >= 3 ? Number(parsed.rotationSeconds) : 7,
                     showBottomBar: typeof parsed.showBottomBar === 'boolean' ? parsed.showBottomBar : true,
                     flashNotice: parsed.flashNotice && parsed.flashNotice.text ? parsed.flashNotice : null,
+                    activeEffect: typeof parsed.activeEffect === 'string' ? parsed.activeEffect : 'none',
                     customLogoDataUrl: parsed.customLogoDataUrl || null,
                     channels: Array.isArray(parsed.channels) ? parsed.channels : base.channels,
                     images: Array.isArray(parsed.images) ? parsed.images : [],
@@ -2068,6 +2137,8 @@
                 renderTVPlayer();
                 renderBottomBar();
                 renderFlashNotice();
+                applyActiveEffect(appState.activeEffect);
+                renderEffectsGrid();
                 renderAdminLists();
             }
 
@@ -2169,6 +2240,342 @@
                     requestWakeLock();
                 }
             });
+
+            /* =========================================================
+               MOTOR DE EFECTOS ANIMADOS EN CANVAS
+               ========================================================= */
+            var EFFECTS_LIST = [
+                { id: 'none', icon: '🚫', name: 'Ninguno' },
+                { id: 'navidad', icon: '❄️', name: 'Navidad' },
+                { id: 'anonuevo', icon: '🎆', name: 'Año Nuevo' },
+                { id: 'verano', icon: '☀️', name: 'Verano' },
+                { id: 'cumpleanos', icon: '🎂', name: 'Cumpleaños' },
+                { id: 'carnaval', icon: '🎭', name: 'Carnaval' },
+                { id: 'halloween', icon: '🎃', name: 'Halloween' },
+                { id: 'arrozales', icon: '🦩', name: 'Aves y Arrozales' },
+                { id: 'andalucia', icon: '💚', name: 'Día de Andalucía' },
+                { id: 'feria', icon: '💃', name: 'Feria / Primavera' },
+                { id: 'sanvalentin', icon: '❤️', name: 'San Valentín' },
+                { id: 'otono', icon: '🍂', name: 'Otoño' },
+                { id: 'energia', icon: '⚡', name: 'Modo Entreno' }
+            ];
+
+            var effectCanvas = document.getElementById('effects-canvas');
+            var effectCtx = effectCanvas ? effectCanvas.getContext('2d') : null;
+            var effectAnimId = null;
+            var currentRunningEffect = 'none';
+            var particles = [];
+
+            function resizeEffectCanvas() {
+                if (!effectCanvas) return;
+                effectCanvas.width = window.innerWidth;
+                effectCanvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resizeEffectCanvas);
+            resizeEffectCanvas();
+
+            function rand(min, max) {
+                return Math.random() * (max - min) + min;
+            }
+
+            function spawnParticlesForEffect(type) {
+                particles = [];
+                var w = effectCanvas.width;
+                var h = effectCanvas.height;
+                var count = 35;
+
+                if (type === 'navidad') count = 60;
+                else if (type === 'anonuevo') count = 45;
+                else if (type === 'carnaval' || type === 'cumpleanos') count = 55;
+                else if (type === 'arrozales') count = 24;
+                else if (type === 'halloween') count = 22;
+                else if (type === 'energia') count = 40;
+
+                for (var i = 0; i < count; i++) {
+                    var p = {
+                        x: rand(0, w),
+                        y: rand(0, h),
+                        size: rand(6, 18),
+                        speedX: rand(-0.6, 0.6),
+                        speedY: rand(0.6, 2.2),
+                        angle: rand(0, Math.PI * 2),
+                        spin: rand(-0.04, 0.04),
+                        alpha: rand(0.45, 0.95),
+                        color: '#FFFFFF',
+                        kind: 'dot'
+                    };
+
+                    if (type === 'navidad') {
+                        p.size = rand(2.5, 6.5);
+                        p.speedY = rand(0.7, 2.0);
+                        p.speedX = rand(-0.5, 0.5);
+                        p.color = '#FFFFFF';
+                        p.kind = 'snow';
+                    } else if (type === 'anonuevo') {
+                        var colsAN = ['#FFD700', '#FFF3B0', '#E5E7EB', '#F59E0B'];
+                        p.color = colsAN[i % colsAN.length];
+                        p.size = rand(3, 7);
+                        p.speedY = rand(0.8, 2.3);
+                        p.kind = i % 3 === 0 ? 'star' : 'confetti';
+                    } else if (type === 'verano') {
+                        var colsV = ['#FDE047', '#FDBA74', '#7DD3FC', '#FFFFFF'];
+                        p.color = colsV[i % colsV.length];
+                        p.size = rand(6, 18);
+                        p.speedY = -rand(0.4, 1.3);
+                        p.kind = 'bubble';
+                    } else if (type === 'cumpleanos') {
+                        var colsC = ['#F43F5E', '#3B82F6', '#FACC15', '#22C55E', '#A855F7'];
+                        p.color = colsC[i % colsC.length];
+                        p.kind = i % 5 === 0 ? 'balloon' : 'confetti';
+                        if (p.kind === 'balloon') {
+                            p.size = rand(14, 22);
+                            p.speedY = -rand(0.6, 1.4);
+                        } else {
+                            p.size = rand(5, 10);
+                            p.speedY = rand(1.0, 2.5);
+                        }
+                    } else if (type === 'carnaval') {
+                        var colsCar = ['#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#EC4899', '#8B5CF6'];
+                        p.color = colsCar[i % colsCar.length];
+                        p.speedX = rand(0.8, 2.2);
+                        p.speedY = rand(1.0, 2.4);
+                        p.size = rand(6, 12);
+                        p.kind = i % 4 === 0 ? 'streamer' : 'confetti';
+                    } else if (type === 'halloween') {
+                        p.kind = i % 3 === 0 ? 'pumpkin' : (i % 3 === 1 ? 'ghost' : 'bat');
+                        p.size = rand(18, 28);
+                        p.speedX = rand(0.4, 1.2) * (Math.random() < 0.5 ? 1 : -1);
+                        p.speedY = rand(-0.4, 0.5);
+                        p.alpha = rand(0.55, 0.9);
+                    } else if (type === 'arrozales') {
+                        if (i < 9) {
+                            p.kind = 'bird';
+                            p.x = rand(-200, w);
+                            p.y = rand(60, h * 0.65);
+                            p.speedX = rand(0.8, 1.8);
+                            p.speedY = rand(-0.15, 0.15);
+                            p.size = rand(10, 18);
+                            p.color = i % 3 === 0 ? '#FDA4AF' : '#FFFFFF';
+                        } else {
+                            p.kind = 'rice';
+                            p.size = rand(4, 8);
+                            p.speedX = rand(0.5, 1.4);
+                            p.speedY = rand(0.4, 1.1);
+                            p.color = '#F2D894';
+                        }
+                    } else if (type === 'andalucia') {
+                        p.color = i % 2 === 0 ? '#007A33' : '#FFFFFF';
+                        p.size = rand(6, 11);
+                        p.speedX = rand(0.5, 1.5);
+                        p.speedY = rand(0.6, 1.6);
+                        p.kind = 'petal';
+                    } else if (type === 'feria') {
+                        var colsF = ['#EF4444', '#FACC15', '#FFFFFF', '#EC4899', '#22C55E'];
+                        p.color = colsF[i % colsF.length];
+                        p.size = rand(7, 13);
+                        p.speedY = rand(0.7, 1.9);
+                        p.kind = i % 3 === 0 ? 'flower' : 'dot';
+                    } else if (type === 'sanvalentin') {
+                        var colsS = ['#FB7185', '#F43F5E', '#FDA4AF'];
+                        p.color = colsS[i % colsS.length];
+                        p.size = rand(14, 24);
+                        p.speedY = -rand(0.5, 1.4);
+                        p.kind = 'heart';
+                    } else if (type === 'otono') {
+                        var colsO = ['#EA580C', '#D97706', '#B45309', '#DC2626', '#F59E0B'];
+                        p.color = colsO[i % colsO.length];
+                        p.size = rand(8, 14);
+                        p.speedX = rand(-0.8, 1.2);
+                        p.speedY = rand(0.8, 1.9);
+                        p.kind = 'leaf';
+                    } else if (type === 'energia') {
+                        var colsE = ['#E8882F', '#FACC15', '#FFFFFF', '#38BDF8'];
+                        p.color = colsE[i % colsE.length];
+                        p.size = rand(3, 6);
+                        p.speedX = rand(-2.0, 2.0);
+                        p.speedY = -rand(1.8, 4.2);
+                        p.kind = 'spark';
+                    }
+
+                    particles.push(p);
+                }
+            }
+
+            function drawEmojiOrShape(ctx, p) {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.angle);
+
+                if (p.kind === 'snow' || p.kind === 'dot') {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (p.kind === 'bubble') {
+                    ctx.strokeStyle = p.color;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+                    ctx.fill();
+                } else if (p.kind === 'confetti') {
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+                } else if (p.kind === 'streamer') {
+                    ctx.strokeStyle = p.color;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(-p.size, 0);
+                    ctx.quadraticCurveTo(0, -p.size, p.size, 0);
+                    ctx.stroke();
+                } else if (p.kind === 'star') {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    for (var s = 0; s < 5; s++) {
+                        ctx.lineTo(Math.cos((18 + s * 72) * Math.PI / 180) * p.size, -Math.sin((18 + s * 72) * Math.PI / 180) * p.size);
+                        ctx.lineTo(Math.cos((54 + s * 72) * Math.PI / 180) * (p.size / 2), -Math.sin((54 + s * 72) * Math.PI / 180) * (p.size / 2));
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (p.kind === 'balloon') {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, p.size * 0.72, p.size, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(0, p.size);
+                    ctx.lineTo(0, p.size + 16);
+                    ctx.stroke();
+                } else if (p.kind === 'petal' || p.kind === 'leaf' || p.kind === 'rice') {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, p.size, p.size * 0.45, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (p.kind === 'flower') {
+                    ctx.fillStyle = p.color;
+                    for (var f = 0; f < 5; f++) {
+                        ctx.beginPath();
+                        ctx.arc(Math.cos(f * 1.256) * p.size * 0.45, Math.sin(f * 1.256) * p.size * 0.45, p.size * 0.32, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.fillStyle = '#FACC15';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, p.size * 0.25, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (p.kind === 'bird') {
+                    ctx.strokeStyle = p.color;
+                    ctx.lineWidth = 2.6;
+                    var flap = Math.sin(Date.now() * 0.008 + p.x * 0.02) * (p.size * 0.45);
+                    ctx.beginPath();
+                    ctx.moveTo(-p.size, flap);
+                    ctx.quadraticCurveTo(-p.size * 0.4, -p.size * 0.5, 0, 0);
+                    ctx.quadraticCurveTo(p.size * 0.4, -p.size * 0.5, p.size, flap);
+                    ctx.stroke();
+                } else if (p.kind === 'spark') {
+                    ctx.strokeStyle = p.color;
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(-p.speedX * 3, -p.speedY * 3);
+                    ctx.stroke();
+                } else if (p.kind === 'pumpkin') {
+                    ctx.font = Math.round(p.size) + 'px sans-serif';
+                    ctx.fillText('🎃', -p.size / 2, p.size / 2);
+                } else if (p.kind === 'ghost') {
+                    ctx.font = Math.round(p.size) + 'px sans-serif';
+                    ctx.fillText('👻', -p.size / 2, p.size / 2);
+                } else if (p.kind === 'bat') {
+                    ctx.font = Math.round(p.size) + 'px sans-serif';
+                    ctx.fillText('🦇', -p.size / 2, p.size / 2);
+                } else if (p.kind === 'heart') {
+                    ctx.font = Math.round(p.size) + 'px sans-serif';
+                    ctx.fillText('❤️', -p.size / 2, p.size / 2);
+                }
+
+                ctx.restore();
+            }
+
+            function stepEffectsLoop() {
+                if (!effectCtx || currentRunningEffect === 'none') {
+                    effectAnimId = null;
+                    return;
+                }
+                var w = effectCanvas.width;
+                var h = effectCanvas.height;
+                effectCtx.clearRect(0, 0, w, h);
+
+                for (var i = 0; i < particles.length; i++) {
+                    var p = particles[i];
+                    p.x += p.speedX;
+                    p.y += p.speedY;
+                    if (p.kind !== 'bird' && p.kind !== 'spark' && p.kind !== 'pumpkin' && p.kind !== 'ghost' && p.kind !== 'bat' && p.kind !== 'heart') {
+                        p.angle += p.spin;
+                    } else {
+                        p.angle = 0;
+                    }
+
+                    // Recolocar al salir de la pantalla
+                    if (p.y > h + 40) { p.y = -30; p.x = rand(0, w); }
+                    if (p.y < -40) { p.y = h + 30; p.x = rand(0, w); }
+                    if (p.x > w + 60) { p.x = -50; if (p.kind === 'bird') p.y = rand(60, h * 0.65); }
+                    if (p.x < -60) { p.x = w + 50; }
+
+                    drawEmojiOrShape(effectCtx, p);
+                }
+
+                effectAnimId = window.requestAnimationFrame(stepEffectsLoop);
+            }
+
+            function applyActiveEffect(effectId) {
+                var target = effectId || 'none';
+                if (target === currentRunningEffect) return;
+                currentRunningEffect = target;
+
+                if (effectAnimId) {
+                    window.cancelAnimationFrame(effectAnimId);
+                    effectAnimId = null;
+                }
+                if (!effectCtx) return;
+                effectCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
+
+                if (target !== 'none') {
+                    spawnParticlesForEffect(target);
+                    effectAnimId = window.requestAnimationFrame(stepEffectsLoop);
+                }
+            }
+
+            window.selectEffect = function(effectId) {
+                appState.activeEffect = effectId;
+                saveState();
+                var label = 'Efecto actualizado';
+                for (var i = 0; i < EFFECTS_LIST.length; i++) {
+                    if (EFFECTS_LIST[i].id === effectId) {
+                        label = effectId === 'none' ? 'Efectos desactivados' : ('Efecto activado: ' + EFFECTS_LIST[i].name);
+                        break;
+                    }
+                }
+                showToast(label);
+            };
+
+            function renderEffectsGrid() {
+                var grid = document.getElementById('effects-grid');
+                if (!grid) return;
+                var active = appState.activeEffect || 'none';
+                var html = '';
+                for (var i = 0; i < EFFECTS_LIST.length; i++) {
+                    var ef = EFFECTS_LIST[i];
+                    var isAct = ef.id === active;
+                    html += '<button type="button" class="effect-card ' + (isAct ? 'is-active' : '') + '" onclick="selectEffect('' + ef.id + '')">' +
+                        '<span class="effect-icon">' + ef.icon + '</span>' +
+                        '<span class="effect-name">' + escapeHtml(ef.name) + '</span>' +
+                    '</button>';
+                }
+                grid.innerHTML = html;
+            }
 
             /* Arranque */
             bindLogoFallbacks();
