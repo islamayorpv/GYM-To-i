@@ -996,8 +996,8 @@
 
                 <form onsubmit="handleLogin(event)" style="display:flex; flex-direction:column; gap:12px;">
                     <div class="form-group">
-                        <label class="form-label" for="login-email">Correo electrónico</label>
-                        <input id="login-email" class="form-input" type="email" required placeholder="admin@gymtoni.es">
+                        <label class="form-label" for="login-email">Usuario o correo</label>
+                        <input id="login-email" class="form-input" type="text" required placeholder="Ej. toñi o admin@gymtoni.es">
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="login-pass">Contraseña</label>
@@ -1209,8 +1209,8 @@
                                     <input id="adm-name" class="form-input" type="text" required placeholder="Ej. Toñi">
                                 </div>
                                 <div class="form-group">
-                                    <label class="form-label" for="adm-email">Correo</label>
-                                    <input id="adm-email" class="form-input" type="email" required placeholder="toni@gymtoni.es">
+                                    <label class="form-label" for="adm-email">Usuario</label>
+                                    <input id="adm-email" class="form-input" type="text" required placeholder="Ej. toni">
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label" for="adm-pass">Contraseña</label>
@@ -1674,6 +1674,13 @@
                 }
             }
 
+            function isMainAdmin(user) {
+                if (!user) return false;
+                if (user.id === 'adm-1') return true;
+                var email = (user.email || '').toLowerCase();
+                return email === 'admin@gymtoni.es' || email === 'islamayor.pv@gmail.com';
+            }
+
             function updateAuthUI() {
                 var loginView = document.getElementById('login-view');
                 var dashView = document.getElementById('dashboard-view');
@@ -1688,6 +1695,19 @@
                     pill.classList.remove('hidden');
                     badge.classList.remove('hidden');
                     logoutBtn.classList.remove('hidden');
+                    var adminsTabBtn = document.querySelector('.tab-btn[data-tab="admins"]');
+                    if (adminsTabBtn) {
+                        if (isMainAdmin(currentUser)) {
+                            adminsTabBtn.classList.remove('hidden');
+                        } else {
+                            adminsTabBtn.classList.add('hidden');
+                            // Si estaba en la pestaña admins, volvemos a channels
+                            var adminsPanel = document.getElementById('tab-admins');
+                            if (adminsPanel && !adminsPanel.classList.contains('hidden')) {
+                                switchTab('channels');
+                            }
+                        }
+                    }
                     updateModeBadge();
                 } else {
                     loginView.classList.remove('hidden');
@@ -1723,7 +1743,7 @@
                 }
 
                 if (!matched) {
-                    errBox.textContent = 'Correo o contraseña incorrectos.';
+                    errBox.textContent = 'Usuario o contraseña incorrectos.';
                     errBox.classList.remove('hidden');
                     return;
                 }
@@ -1799,6 +1819,37 @@
                 showToast('Canal eliminado');
             };
 
+            function compressImageFile(file, maxWidth, maxHeight, quality, callback) {
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    var img = new Image();
+                    img.onload = function() {
+                        var width = img.width;
+                        var height = img.height;
+
+                        if (width > maxWidth || height > maxHeight) {
+                            var ratio = Math.min(maxWidth / width, maxHeight / height);
+                            width = Math.round(width * ratio);
+                            height = Math.round(height * ratio);
+                        }
+
+                        var canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        var ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+
+                        var dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        callback(dataUrl);
+                    };
+                    img.onerror = function() {
+                        callback(e.target.result);
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+
             window.handleImageFileSelect = function(event) {
                 var file = event.target.files && event.target.files[0];
                 var label = document.getElementById('img-file-label');
@@ -1807,12 +1858,13 @@
                     label.textContent = 'Elegir archivo';
                     return;
                 }
-                var reader = new FileReader();
-                reader.onload = function(e) {
-                    pendingImageDataUrl = e.target.result;
-                    label.textContent = file.name.length > 16 ? file.name.slice(0, 14) + '...' : file.name;
-                };
-                reader.readAsDataURL(file);
+                label.textContent = 'Optimizando...';
+                // Redimensiona a máx. 1280x720 y comprime a JPEG calidad 0.65 para que quepa en Firestore
+                compressImageFile(file, 1280, 720, 0.65, function(compressedUrl) {
+                    pendingImageDataUrl = compressedUrl;
+                    var kb = Math.round((compressedUrl.length * 0.75) / 1024);
+                    label.textContent = 'Lista (' + kb + ' KB)';
+                });
             };
 
             window.addImage = function(event) {
@@ -1961,6 +2013,10 @@
 
             window.addAdmin = function(event) {
                 event.preventDefault();
+                if (!isMainAdmin(currentUser)) {
+                    showToast('Solo el administrador principal puede añadir usuarios', 'error');
+                    return;
+                }
                 var name = document.getElementById('adm-name').value.trim();
                 var email = document.getElementById('adm-email').value.trim().toLowerCase();
                 var pass = document.getElementById('adm-pass').value;
@@ -1968,7 +2024,7 @@
 
                 for (var i = 0; i < appState.admins.length; i++) {
                     if (appState.admins[i].email.toLowerCase() === email) {
-                        showToast('Ese correo ya existe', 'error');
+                        showToast('Ese usuario ya existe', 'error');
                         return;
                     }
                 }
@@ -1985,6 +2041,18 @@
             };
 
             window.deleteAdmin = function(id) {
+                if (!isMainAdmin(currentUser)) {
+                    showToast('Solo el administrador principal puede borrar usuarios', 'error');
+                    return;
+                }
+                var target = null;
+                for (var t = 0; t < appState.admins.length; t++) {
+                    if (appState.admins[t].id === id) { target = appState.admins[t]; break; }
+                }
+                if (target && isMainAdmin(target)) {
+                    showToast('No se puede eliminar al administrador principal', 'error');
+                    return;
+                }
                 if (appState.admins.length <= 1) {
                     showToast('Debe quedar al menos un administrador', 'error');
                     return;
@@ -2119,13 +2187,17 @@
                 var admHtml = '';
                 for (var n = 0; n < appState.admins.length; n++) {
                     var adm = appState.admins[n];
+                    var mainFlag = isMainAdmin(adm);
                     admHtml += '<div class="list-item">' +
                         '<div class="item-info">' +
-                            '<span class="item-title">' + escapeHtml(adm.name) + '</span>' +
+                            '<div class="item-title-row">' +
+                                '<span class="item-title">' + escapeHtml(adm.name) + '</span>' +
+                                (mainFlag ? '<span class="badge badge-orange">Principal</span>' : '<span class="badge badge-teal">Colaborador</span>') +
+                            '</div>' +
                             '<span class="item-sub">' + escapeHtml(adm.email) + '</span>' +
                         '</div>' +
                         '<div class="item-actions">' +
-                            '<button type="button" class="btn btn-danger btn-sm" onclick="deleteAdmin(\'' + adm.id + '\')">Borrar</button>' +
+                            (mainFlag ? '' : '<button type="button" class="btn btn-danger btn-sm" onclick="deleteAdmin(\'' + adm.id + '\')">Borrar</button>') +
                         '</div>' +
                     '</div>';
                 }
