@@ -15,6 +15,7 @@
     <!-- Firebase SDK Compat 10.12.2 -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="https://www.youtube.com/iframe_api"></script>
 
     <style>
         /* =========================================================
@@ -984,6 +985,7 @@
                 <div class="modal-header-actions">
                     <span id="admin-mode-badge" class="mode-indicator hidden">YouTube</span>
                     <span id="admin-user-pill" class="user-pill hidden">admin@gymtoni.es</span>
+                    <button type="button" id="btn-fullscreen" class="btn btn-teal btn-sm" onclick="toggleFullscreen()">Pantalla Completa</button>
                     <button type="button" id="btn-logout" class="btn btn-outline btn-sm hidden" onclick="handleLogout()">Salir</button>
                     <button type="button" class="btn btn-blue btn-sm" onclick="closeAdminModal()">Volver a TV</button>
                 </div>
@@ -1040,6 +1042,19 @@
                                 </div>
                                 <button type="submit" class="btn btn-orange">+ Añadir</button>
                             </form>
+                        </div>
+
+                        <div class="section-card">
+                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                                <div>
+                                    <div class="section-title">Control de reproducción en TV</div>
+                                    <p class="section-desc">El vídeo queda cargado en espera hasta que pulses <strong>Reproducir</strong>.</p>
+                                </div>
+                                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                                    <button type="button" id="btn-yt-play" class="btn btn-teal btn-sm" onclick="setVideoPlaying(true)">▶️ Reproducir</button>
+                                    <button type="button" id="btn-yt-pause" class="btn btn-outline btn-sm" onclick="setVideoPlaying(false)">⏸️ Pausar</button>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="section-card">
@@ -1269,6 +1284,7 @@
                 showBottomBar: true,
                 flashNotice: null,
                 activeEffect: 'none',
+                videoPlaying: false,
                 customLogoDataUrl: null,
                 channels: [
                     {
@@ -1319,6 +1335,7 @@
                     showBottomBar: typeof parsed.showBottomBar === 'boolean' ? parsed.showBottomBar : true,
                     flashNotice: parsed.flashNotice && parsed.flashNotice.text ? parsed.flashNotice : null,
                     activeEffect: typeof parsed.activeEffect === 'string' ? parsed.activeEffect : 'none',
+                    videoPlaying: typeof parsed.videoPlaying === 'boolean' ? parsed.videoPlaying : false,
                     customLogoDataUrl: parsed.customLogoDataUrl || null,
                     channels: Array.isArray(parsed.channels) ? parsed.channels : base.channels,
                     images: Array.isArray(parsed.images) ? parsed.images : [],
@@ -1444,7 +1461,7 @@
 
                 // ID directo de 11 caracteres
                 if (/^[a-zA-Z0-9_-]{11}$/.test(val)) {
-                    return 'https://www.youtube.com/embed/' + val + '?autoplay=1&rel=0';
+                    return 'https://www.youtube.com/embed/' + val + '?autoplay=0&enablejsapi=1&rel=0';
                 }
 
                 // Playlist explícita (sin vídeo concreto)
@@ -1454,13 +1471,13 @@
                     val.indexOf('youtu.be/') === -1 &&
                     val.indexOf('/shorts/') === -1 &&
                     val.indexOf('/live/') === -1) {
-                    return 'https://www.youtube.com/embed/videoseries?list=' + listMatch[1] + '&autoplay=1&rel=0';
+                    return 'https://www.youtube.com/embed/videoseries?list=' + listMatch[1] + '&autoplay=0&enablejsapi=1&rel=0';
                 }
 
                 // Vídeo estándar, corto, directo o enlace corto youtu.be
                 var videoMatch = val.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/|youtube\.com\/live\/)([a-zA-Z0-9_-]{11})/);
                 if (videoMatch && videoMatch[1]) {
-                    var embed = 'https://www.youtube.com/embed/' + videoMatch[1] + '?autoplay=1&rel=0';
+                    var embed = 'https://www.youtube.com/embed/' + videoMatch[1] + '?autoplay=0&enablejsapi=1&rel=0';
                     if (listMatch && listMatch[1]) {
                         embed += '&list=' + listMatch[1];
                     }
@@ -1807,8 +1824,15 @@
             window.projectChannel = function(id) {
                 appState.activeChannelId = id;
                 appState.displayMode = 'youtube';
+                appState.videoPlaying = false;
                 saveState();
-                showToast('Mostrando YouTube en TV');
+                showToast('Vídeo cargado en espera. Pulsa Reproducir cuando quieras.');
+            };
+
+            window.setVideoPlaying = function(shouldPlay) {
+                appState.videoPlaying = !!shouldPlay;
+                saveState();
+                showToast(shouldPlay ? 'Reproduciendo en TV' : 'Vídeo en pausa');
             };
 
             window.deleteChannel = function(id) {
@@ -2210,9 +2234,41 @@
                 admList.innerHTML = admHtml;
             }
 
+            function sendYouTubeCommand(funcName) {
+                var iframe = document.getElementById('tv-youtube-iframe');
+                if (!iframe || !iframe.contentWindow) return;
+                try {
+                    iframe.contentWindow.postMessage(JSON.stringify({
+                        event: 'command',
+                        func: funcName,
+                        args: []
+                    }), '*');
+                } catch (err) {
+                    // Silencioso si el iframe aún no ha cargado
+                }
+            }
+
+            function syncVideoPlayback() {
+                var playBtn = document.getElementById('btn-yt-play');
+                var pauseBtn = document.getElementById('btn-yt-pause');
+                if (playBtn && pauseBtn) {
+                    if (appState.videoPlaying) {
+                        playBtn.className = 'btn btn-orange btn-sm';
+                        pauseBtn.className = 'btn btn-outline btn-sm';
+                    } else {
+                        playBtn.className = 'btn btn-teal btn-sm';
+                        pauseBtn.className = 'btn btn-orange btn-sm';
+                    }
+                }
+                if (appState.displayMode === 'youtube') {
+                    sendYouTubeCommand(appState.videoPlaying ? 'playVideo' : 'pauseVideo');
+                }
+            }
+
             function renderAll() {
                 renderLogosAndHeader();
                 renderTVPlayer();
+                syncVideoPlayback();
                 renderBottomBar();
                 renderFlashNotice();
                 applyActiveEffect(appState.activeEffect);
@@ -2654,6 +2710,41 @@
                 }
                 grid.innerHTML = html;
             }
+
+            /* =========================================================
+               MODO PANTALLA COMPLETA (FULLSCREEN API)
+               ========================================================= */
+            window.toggleFullscreen = function() {
+                var docEl = document.documentElement;
+                if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                    if (docEl.requestFullscreen) {
+                        docEl.requestFullscreen().catch(function() {
+                            showToast('El navegador bloqueó pantalla completa', 'error');
+                        });
+                    } else if (docEl.webkitRequestFullscreen) {
+                        docEl.webkitRequestFullscreen();
+                    }
+                    // Cerramos el modal para dejar la TV limpia a pantalla completa
+                    if (typeof window.closeAdminModal === 'function') {
+                        window.closeAdminModal();
+                    }
+                } else {
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen();
+                    } else if (document.webkitExitFullscreen) {
+                        document.webkitExitFullscreen();
+                    }
+                }
+            };
+
+            function updateFullscreenBtn() {
+                var btn = document.getElementById('btn-fullscreen');
+                if (!btn) return;
+                var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+                btn.textContent = isFs ? 'Salir Pantalla Completa' : 'Pantalla Completa';
+            }
+            document.addEventListener('fullscreenchange', updateFullscreenBtn);
+            document.addEventListener('webkitfullscreenchange', updateFullscreenBtn);
 
             /* Arranque */
             bindLogoFallbacks();
